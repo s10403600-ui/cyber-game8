@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>賽博天災：god game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+        
+        body { 
+            background: #000000; 
+            font-family: 'Segoe UI', -apple-system, Roboto, sans-serif; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            min-height: -webkit-fill-available;
+            color: #ffffff; 
+            overflow: hidden; 
+            touch-action: none;
+        }
+        
+        /* 徹底消滅舊版內縮框！上下多餘黑邊空間完美釋放 */
+        #gameContainer { 
+            position: relative; 
+            width: 100vw;
+            height: 100vh;
+            height: -webkit-fill-available;
+            background: #020208;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        canvas { 
+            display: block; 
+            width: 100%; 
+            height: 100%;
+        }
+        
+        /* 滿版 UI Overlay 樣式 */
+        .overlay { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(4, 5, 15, 0.98);
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            opacity: 0; 
+            pointer-events: none; 
+            transition: all 0.25s ease; 
+            z-index: 10; 
+            padding: 20px;
+        }
+        .overlay.show { opacity: 1; pointer-events: auto; }
+        
+        h1 { 
+            font-size: 2.4rem; 
+            margin-bottom: 15px; 
+            background: linear-gradient(45deg, #ff0055, #ffea00, #00f2fe); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            text-shadow: 0 0 20px rgba(255, 0, 85, 0.5); 
+            letter-spacing: 3px; 
+            text-align: center;
+            font-weight: 900;
+        }
+        h2 { 
+            font-size: 1.8rem; 
+            margin-bottom: 15px; 
+            color: #ffea00; 
+            text-shadow: 0 0 15px rgba(255, 234, 0, 0.5); 
+            font-weight: 800;
+            text-align: center;
+        }
+        .info-text { 
+            color: #7ce3ff; 
+            margin-bottom: 25px; 
+            font-size: 1rem; 
+            text-align: center; 
+            line-height: 1.6;
+            background: rgba(0, 242, 254, 0.05);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 242, 254, 0.2);
+        }
+        
+        .btn { 
+            padding: 14px 50px; 
+            font-size: 1.2rem; 
+            font-weight: bold; 
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.1), rgba(0, 242, 254, 0.2)); 
+            color: #00f2fe; 
+            border: 2px solid #00f2fe; 
+            border-radius: 30px; 
+            cursor: pointer; 
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3); 
+            letter-spacing: 2px;
+        }
+        .btn:active { background: #00f2fe; color: #020208; }
+        
+        .meta-container { display: flex; gap: 15px; width: 100%; justify-content: center; flex-wrap: wrap; margin-bottom: 25px; }
+        .meta-card { 
+            background: #0d0e22; 
+            border: 1px solid rgba(0, 242, 254, 0.4); 
+            border-radius: 12px; 
+            padding: 12px; 
+            width: 45%; 
+            max-width: 150px;
+            text-align: center; 
+        }
+        .meta-card:active { border-color: #00ff88; background: #141635; }
+        .meta-title { font-size: 0.85rem; color: #a5a5cc; }
+        .meta-val { font-size: 1.2rem; color: #00ff88; margin: 4px 0; font-weight: 800; }
+        .meta-cost { font-size: 0.85rem; color: #ff0055; font-weight: bold; }
+        
+        /* 升級選單：四個選項容納優化 */
+        .choice-container { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 450px; }
+        .choice-card { background: #090a1a; border: 1px solid rgba(63, 55, 201, 0.7); border-radius: 12px; padding: 12px; }
+        .choice-card:active { background: #121435; border-color: #00f2fe; }
+        .choice-title { font-size: 1.1rem; font-weight: bold; margin-bottom: 3px; }
+        .choice-desc { font-size: 0.85rem; color: #b0b0d0; line-height: 1.3; }
+        .choice-level { display: inline-block; margin-top: 4px; padding: 1px 6px; background: rgba(0, 255, 136, 0.1); border: 1px solid #00ff88; border-radius: 4px; font-size: 0.75rem; color: #00ff88; }
+        
+        .stats-grid { display: grid; grid-template-columns: 1fr; gap: 12px; width: 100%; max-width: 450px; margin-bottom: 25px; background: rgba(0, 242, 254, 0.03); border: 1px solid rgba(0, 242, 254, 0.2); padding: 20px; border-radius: 12px; }
+        .stats-item { font-size: 1.05rem; color: #a5a5cc; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px; }
+        .stats-val { color: #00f2fe; font-weight: bold; float: right; }
+        
+        #hudHint {
+            position: absolute;
+            bottom: 30px; 
+            width: 100%;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #ff0055;
+            opacity: 0.85;
+            pointer-events: none;
+            z-index: 5;
+            font-weight: bold;
+            text-shadow: 0 0 5px #000;
+        }
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- 主選單 -->
+    <div id="startOverlay" class="overlay show">
+        <h1>CYBER OVERDRIVE</h1>
+        <p class="info-text">【賽博天災：16欄割草暢快版】<br>✨ 經典 16 欄位霸氣回歸，極致連擊特效！<br>❤️ 戰機補血常駐：升級必定提供「裝甲擴展」！</p>
+        <div style="font-size:1.2rem; color:#ffea00; margin-bottom:15px; font-weight:900;">💾 儲存核芯代幣: <span id="menuCredits">0</span></div>
+        <div class="meta-container" id="metaContainer"></div>
+        <button id="startBtn" class="btn">載入戰機核心</button>
+    </div>
+    
+    <!-- 升級選單 -->
+    <div id="levelUpOverlay" class="overlay">
+        <h2>▲ 核心矩陣天災超頻進化 ▲</h2>
+        <div class="choice-container" id="choiceContainer"></div>
+    </div>
+    
+    <!-- 結算選單 -->
+    <div id="gameOverlay" class="overlay">
+        <h2>主機甲被徹底熔斷</h2>
+        <div class="stats-grid" id="statsGrid"></div>
+        <button id="restartBtn" class="btn">回溯重置矩陣</button>
+    </div>
+    
+    <div id="hudHint">⚡ 點擊螢幕任意處「兩下」發動引力黑洞大招！</div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const startOverlay = document.getElementById("startOverlay");
+const levelUpOverlay = document.getElementById("levelUpOverlay");
+const gameOverlay = document.getElementById("gameOverlay");
+const choiceContainer = document.getElementById("choiceContainer");
+const statsGrid = document.getElementById("statsGrid");
+const startBtn = document.getElementById("startBtn");
+const restartBtn = document.getElementById("restartBtn");
+const menuCreditsText = document.getElementById("menuCredits");
+
+function resizeCanvas() {
+    const container = document.getElementById("gameContainer");
+    canvas.width = container.clientWidth * window.devicePixelRatio;
+    canvas.height = container.clientHeight * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+}
+window.addEventListener('resize', resizeCanvas);
+setTimeout(resizeCanvas, 100);
+
+function getGameWidth() { return canvas.width / window.devicePixelRatio; }
+function getGameHeight() { return canvas.height / window.devicePixelRatio; }
+
+let bgParticles = [];
+function initBgParticles() {
+    bgParticles = [];
+    const w = getGameWidth();
+    const h = getGameHeight();
+    for(let i=0; i<30; i++) {
+        bgParticles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            size: Math.random() * 2 + 0.5,
+            speed: Math.random() * 0.4 + 0.1,
+            alpha: Math.random() * 0.5 + 0.2
+        });
+    }
+}
+
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function initAudio() { if(!audioCtx) audioCtx = new AudioContext(); }
+function playSound(type) {
+    if(!audioCtx) return;
+    try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if(type==='hit'){
+            osc.type='triangle'; osc.frequency.setValueAtTime(380, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now+0.04);
+            gain.gain.setValueAtTime(0.02, now); osc.start(now); osc.stop(now+0.04);
+        }else if(type==='laser'){
+            osc.type='sawtooth'; osc.frequency.setValueAtTime(800, now);
+            osc.frequency.linearRampToValueAtTime(200, now+0.12);
+            gain.gain.setValueAtTime(0.01, now); osc.start(now); osc.stop(now+0.12);
+        }else if(type==='explode'){
+            osc.type='triangle'; osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(20, now+0.4);
+            gain.gain.setValueAtTime(0.12, now); osc.start(now); osc.stop(now+0.4);
+        }else if(type==='ult'){
+            osc.type='sawtooth'; osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(900, now+0.6);
+            gain.gain.setValueAtTime(0.1, now); osc.start(now); osc.stop(now+0.6);
+        }
+    } catch(e) {}
+}
+
+let metaUpgrades = {
+    width: { name: "永久機翼拓寬", lv: 0, max: 5, baseCost: 60, valAdd: 15 },
+    exp: { name: "核心經驗加強", lv: 0, max: 5, baseCost: 70, valAdd: 0.07 },
+    credits: { name: "晶片回收超頻", lv: 0, max: 5, baseCost: 90, valAdd: 0.12 }
+};
+
+let cyberCredits = parseInt(localStorage.getItem("cyber_pc_credits")) || 0;
+function saveMeta() {
+    localStorage.setItem("cyber_pc_credits", cyberCredits);
+    localStorage.setItem("meta_upgrades_pc", JSON.stringify(metaUpgrades));
+}
+function loadMeta() {
+    const saved = localStorage.getItem("meta_upgrades_pc");
+    if(saved) { try { const parsed = JSON.parse(saved); Object.keys(metaUpgrades).forEach(k => { if(parsed[k]) metaUpgrades[k] = parsed[k]; }); } catch(e) {} }
+}
+loadMeta();
+
+const talents = {
+    ultSkill: { id: 'ultSkill', name: "【終極主動】量子吸附矩陣", desc: "升級超頻大招！大幅延長吸附時間、擴大磁場範圍與判定", level: 1, maxLevel: 5, color: "#ff0055", evolved: false, evName: "☣️【超覺醒】超弦超位面黑洞", evDesc: "大招吸附傷害翻倍！吸附結束時，在全螢幕引發衝擊波，瞬間氣化低血量方塊！" },
+    sickle: { id: 'sickle', name: "量子軌道·環形高能雷射環", desc: "彈珠外圍生成旋轉的高能雷射離子環，自動持續收割鄰近的方塊", level: 0, maxLevel: 5, color: "#00ff88", evolved: false, evName: "☣️【超覺醒】維度撕裂風暴矩陣", evDesc: "雷射環擴張為三層反物質齒輪雷射，形成場上持久無死角的能量絞肉機！" },
+    meteor: { id: 'meteor', name: "超星等烈焰隕星", desc: "彈珠擊中目標時爆發核能範圍衝擊，重創周圍的所有敵方單位", level: 0, maxLevel: 5, color: "#ff4400", evolved: false, evName: "☣️【超覺醒】日冕熔焰射線", evDesc: "撞擊衝擊波半徑與傷害翻倍，且每次核爆都會朝隨機方向射出爆裂流星！" },
+    lightning: { id: 'lightning', name: "高能高壓閃電鏈", desc: "彈珠反彈時對全畫面隨機多個方塊釋放致命的超載連鎖閃電", level: 0, maxLevel: 5, color: "#00f2fe", evolved: false, evName: "☣️【超覺醒】天譴量子風暴", evDesc: "閃電鏈每次反彈必定釋放，且連鎖目標擴展至 15 個，全螢幕大瘋狂通電！" },
+    megaBall: { id: 'megaBall', name: "引力崩潰巨重球", desc: "永久擴大彈珠直徑與體積，基礎傷害與撞擊力暴增", level: 0, maxLevel: 5, color: "#ffea00", evolved: false, evName: "☣️【超覺醒】二階白矮星核心", evDesc: "彈珠體積擴大至極限！撞擊無視敵方護盾，且與戰機反彈時傷害判定再度翻倍！" },
+    splitBall: { id: 'splitBall', name: "次級彈珠複製矩陣", desc: "擊中戰機時，有機率永久分裂並增生出額外彈珠協同作戰", level: 0, maxLevel: 5, color: "#a855f7", evolved: false, evName: "☣️【超覺醒】無限量子孿生", evDesc: "戰機彈射時的分裂機率提升至 100%！戰場彈珠數量迎來無限膨脹！" },
+    weaponLaser: { id: 'weaponLaser', name: "【戰機武器】貫穿脈衝雷射", desc: "主戰機定時向正上方射出通天雷射，瞬間氣化垂直整列方塊", level: 0, maxLevel: 5, color: "#0078ff", evolved: false, evName: "☣️【超覺醒】天基反物質毀滅炮", evDesc: "自動雷射射擊速度提升一倍，光束寬度暴增，一炮清空大面積戰場！" }
+};
+
+const fusionTalents = {
+    supernova: { id: 'supernova', name: "🔥 超位融合：終極恆星超新星", desc: "［烈焰隕星5 + 巨重球5 融合］彈珠化為核爆超新星！大招吸附期間「每幀」引發全螢幕連環核聚變融爆，大面積毀滅全場！", activated: false, color: "#ff4400" }
+};
+
+let score = 0; let isGameRunning = false; let comboCount = 0; let comboTimer = 0; const comboMaxDuration = 60;
+let waveCount = 1; let pushTimer = 0; let basePaddleWidth = 100; const paddleHeight = 18; let paddleWidth = basePaddleWidth;
+let paddleX = 150; let mouseX = 150; 
+let bossActive = false; let boss = null; let particles = []; let balls = []; let dmgNumbers = []; let gameLasers = [];
+let shakeIntensity = 0; let activeDisaster = ""; let disasterTimer = 0; let statTotalDmg = 0; let statMaxCombo = 0; let statSessionCredits = 0; let bossAnimTimer = 0;
+let currentExp = 0; let targetExp = 100; let currentLevel = 1;
+let ultEnergy = 0; const ultMaxEnergy = 100; let ultActiveTimer = 0; let isUltActive = false;
+
+// ⚡ 依照要求回歸 16 欄！極致割草！
+const brickColumnCount = 16; 
+function getBrickWidth() { return (getGameWidth() - 20) / brickColumnCount - 2; }
+const brickHeight = 18; 
+const brickPadding = 2; 
+const brickOffsetTop = 115; 
+const brickOffsetLeft = 10;
+function getPaddleTop() { return getGameHeight() - 95; } 
+
+let bricks = []; for(let c = 0; c < brickColumnCount; c++) bricks[c] = [];
+
+function triggerShake(amt) { shakeIntensity = Math.min(6, shakeIntensity + (amt * 0.3)); }
+
+function spawnDamageNumber(x, y, txt, color = "#ffffff") {
+    dmgNumbers.push({ x: x, y: y, txt: txt, color: color, alpha: 1.0, vy: -1.2, life: 40 });
+}
+
+function getHpColor(hp, type) {
+    if(type === 'bomb') return ["#ff4400", "rgba(255,68,0,0.25)"];
+    if(type === 'shield') return ["#00ffff", "rgba(0,255,255,0.25)"];
+    if(hp >= 150) return ["#a855f7", "rgba(168,85,247,0.25)"];
+    if(hp >= 50) return ["#ff0055", "rgba(255,0,85,0.25)"];
+    return ["#00f2fe", "rgba(0,242,254,0.25)"];
+}
+
+function triggerDisaster() {
+    if(Math.random() < 0.5) {
+        activeDisaster = "EM_STORM"; disasterTimer = 300;
+        spawnDamageNumber(getGameWidth()/2, 240, "磁暴干擾：操作左右反轉！", "#ff0055");
+    } else {
+        activeDisaster = "GRAVITY_AMP"; disasterTimer = 350;
+        spawnDamageNumber(getGameWidth()/2, 240, "重力異常：重力加倍！", "#ffea00");
+    }
+    triggerShake(3); playSound('explode');
+}
+
+function spawnNewRow() {
+    if(bossActive) return;
+    if(waveCount > 1 && waveCount % 10 === 0) { spawnBoss(); return; }
+    if(waveCount > 1 && waveCount % 7 === 0 && activeDisaster === "") { triggerDisaster(); }
+    
+    const bw = getBrickWidth();
+    for(let c = 0; c < brickColumnCount; c++) {
+        bricks[c].forEach(b => {
+            if(b && b.status === 1) {
+                b.row++; b.y = b.row * (brickHeight + brickPadding) + brickOffsetTop;
+                if(b.y + brickHeight >= getPaddleTop() - 20) gameOver();
+            }
+        });
+    }
+    let minHp = Math.floor(waveCount * 1.5) + 1; let maxHp = Math.floor(waveCount * waveCount * 0.4) + 6;
+    for(let c = 0; c < brickColumnCount; c++) {
+        if(Math.random() < 0.12) continue;
+        let hp = minHp + Math.floor(Math.random() * (maxHp - minHp + 1));
+        let type = "normal"; let roll = Math.random();
+        if(roll < 0.06) type = "bomb"; else if(roll < 0.12) type = "shield";
+        bricks[c].push({ x: (c * (bw + brickPadding)) + brickOffsetLeft, y: brickOffsetTop, row: 0, maxHp: hp, hp: hp, status: 1, type: type, shieldActive: type === "shield" });
+    }
+    waveCount++; pushTimer = 0;
+}
+
+function spawnBoss() {
+    bossActive = true;
+    let bLevel = Math.floor(waveCount / 10);
+    let bossHp = Math.floor(waveCount * waveCount * 12.0) + 2000 * bLevel;
+    boss = {
+        x: getGameWidth()/2 - 100, y: 150, width: 200, height: 70, hp: bossHp, maxHp: bossHp,
+        dx: 1.8 + (bLevel * 0.4), isDead: false, level: bLevel,
+        name: bLevel === 1 ? "【MK-1 裂空者】" : "【MK-2 星裂要塞】"
+    };
+    for(let c = 0; c < brickColumnCount; c++) {
+        for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+            if(bricks[c][idx] && bricks[c][idx].y < 280) { bricks[c].splice(idx, 1); }
+        }
+    }
+    createExplosion(getGameWidth()/2, 185, "#ff0055", 50); triggerShake(6); playSound('explode');
+}
+
+function createExplosion(x, y, color, count) {
+    for(let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2; const speed = Math.random() * 4 + 1.5;
+        particles.push({ x: x, y: y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, radius: Math.random() * 3 + 1, color: color, alpha: 1.0, decay: Math.random() * 0.025 + 0.02 });
+    }
+}
+
+function getBallCurrentRadius() {
+    if(fusionTalents.supernova.activated) return 18;
+    let r = 6 + (talents.megaBall.level * 1.5);
+    if(talents.megaBall.evolved) r += 4;
+    return r;
+}
+
+function createBall(startX, startY, isMovingUp = true) {
+    if(balls.length >= 60) return;
+    balls.push({
+        x: startX, y: startY, radius: getBallCurrentRadius(), sickleAngle: Math.random() * 5,
+        dx: (Math.random() * 4) - 2, dy: isMovingUp ? -6.5 : 6.5,
+        attachedTarget: null, orbitAngle: Math.random() * Math.PI * 2,
+        trail: []
+    });
+}
+
+function gainExp(amount) {
+    let bonus = 1 + (metaUpgrades.exp.lv * metaUpgrades.exp.valAdd); currentExp += amount * bonus;
+    if(currentExp >= targetExp) {
+        currentExp -= targetExp; currentLevel++; targetExp = Math.floor(targetExp * 1.35) + 40;
+        triggerLevelUpWindow();
+    }
+}
+
+function addComboAndEnergy(amt, isBossHit = false) {
+    comboCount++; if(comboCount > statMaxCombo) statMaxCombo = comboCount;
+    comboTimer = comboMaxDuration;
+    if(!isUltActive) {
+        let chargeRate = (0.5 + (comboCount * 0.03)) * (isBossHit ? 2.5 : 1.0);
+        ultEnergy = Math.min(ultMaxEnergy, ultEnergy + amt * chargeRate);
+    }
+}
+
+// 🛠️ 重大變革：攻擊技能抽3個，第4個補血板子「常駐不隨機」
+function triggerLevelUpWindow() {
+    isGameRunning = false; choiceContainer.innerHTML = "";
+    let availableChoices = [];
+    
+    if(talents.meteor.level >= 5 && talents.megaBall.level >= 5 && !fusionTalents.supernova.activated) {
+        availableChoices.push({ id: 'fuse_supernova', name: fusionTalents.supernova.name, desc: fusionTalents.supernova.desc, color: fusionTalents.supernova.color, isSpecial: true });
+    }
+    Object.values(talents).forEach(t => {
+        if(t.level >= t.maxLevel && !t.evolved) {
+            availableChoices.push({ id: 'ev_' + t.id, name: t.evName, desc: t.evDesc, color: "#ffea00", isSpecial: true });
+        }
+    });
+    let normTalents = Object.values(talents).filter(t => t.level < t.maxLevel);
+    normTalents.forEach(t => { availableChoices.push({ id: t.id, name: t.name, desc: t.desc, color: t.color, level: t.level, maxLevel: t.maxLevel, isSpecial: false }); });
+    
+    // 先隨機打亂並抽取最多 3 個攻擊/天賦技能
+    let randomChoices = availableChoices.sort(() => 0.5 - Math.random()).slice(0, 3);
+    
+    // ⚔️ 渲染前 3 個隨機技能
+    randomChoices.forEach(t => {
+        let card = document.createElement("div"); card.className = "choice-card"; card.style.borderColor = t.color;
+        let lvText = t.isSpecial ? "☣️ 超覺醒" : "LV " + t.level + " -> " + (t.level + 1);
+        card.innerHTML = `<div class='choice-title' style='color:${t.color}'>${t.name}</div><div class='choice-desc'>${t.desc}</div><div class='choice-level'>${lvText}</div>`;
+        card.addEventListener("click", () => { executeTalentChoice(t.id); }); choiceContainer.appendChild(card);
+    });
+    
+    // ❤️ 常駐第 4 個選項：無條件固定出現補血板子！
+    let healCard = document.createElement("div"); 
+    healCard.className = "choice-card"; 
+    healCard.style.borderColor = "#00ff88";
+    healCard.style.background = "rgba(0, 255, 136, 0.03)";
+    healCard.innerHTML = `<div class='choice-title' style='color:#00ff88'>❤️【緊急後勤】裝甲極限擴展</div><div class='choice-desc'>主戰機左右兩側機翼立即重組，寬度永久恢復 30 像素</div><div class='choice-level' style='background:rgba(0,255,136,0.2); color:#00ff88; border-color:#00ff88;'>🔧 緊急修復</div>`;
+    healCard.addEventListener("click", () => { executeTalentChoice('heal'); }); 
+    choiceContainer.appendChild(healCard);
+    
+    levelUpOverlay.classList.add("show");
+}
+
+function executeTalentChoice(id) {
+    if(id === 'fuse_supernova') { fusionTalents.supernova.activated = true; balls.forEach(b => b.radius = getBallCurrentRadius()); }
+    else if(id.startsWith('ev_')) {
+        let tid = id.replace('ev_', ''); talents[tid].evolved = true;
+        if(tid === 'megaBall') { balls.forEach(b => b.radius = getBallCurrentRadius()); }
+    }
+    else if(id === 'heal') paddleWidth = Math.min(220, paddleWidth + 30);
+    else { talents[id].level++; if(id === 'megaBall') balls.forEach(b => b.radius = getBallCurrentRadius()); }
+    levelUpOverlay.classList.remove("show"); isGameRunning = true; gameLoop();
+}
+
+function activateUltimateSkill() {
+    if(ultEnergy < ultMaxEnergy || isUltActive || !isGameRunning) return;
+    isUltActive = true; ultEnergy = 0; playSound('ult'); triggerShake(5);
+    let durationFrames = 260 + (talents.ultSkill.level * 50); if(talents.ultSkill.evolved) durationFrames *= 1.4;
+    ultActiveTimer = durationFrames;
+    
+    let currentBallCount = balls.length;
+    for(let i = 0; i < Math.min(currentBallCount, 6); i++) {
+        if(balls[i]) { createBall(balls[i].x, balls[i].y, true); createBall(balls[i].x, balls[i].y, false); }
+    }
+    balls.forEach(ball => {
+        let bestTarget = null; let minDist = 999999;
+        if(bossActive && boss && !boss.isDead) { bestTarget = { type: 'boss', ref: boss }; }
+        else {
+            for(let c = 0; c < brickColumnCount; c++) {
+                bricks[c].forEach(br => {
+                    if(br && br.status === 1) {
+                        let d = Math.hypot(ball.x - (br.x + getBrickWidth()/2), ball.y - (br.y + brickHeight/2));
+                        if(d < minDist) { minDist = d; bestTarget = { type: 'brick', ref: br, col: c }; }
+                    }
+                });
+            }
+        }
+        if(bestTarget) ball.attachedTarget = bestTarget;
+    });
+}
+
+function handleTouch(e) {
+    if (!isGameRunning) return;
+    e.preventDefault(); 
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    mouseX = (touch.clientX - rect.left) * (getGameWidth() / rect.width);
+}
+window.addEventListener('touchstart', handleTouch, { passive: false });
+window.addEventListener('touchmove', handleTouch, { passive: false });
+
+let lastTap = 0;
+window.addEventListener('touchend', (e) => {
+    const currentTime = new Date().getTime(); const tapLength = currentTime - lastTap;
+    if (tapLength < 250 && tapLength > 0) { e.preventDefault(); activateUltimateSkill(); }
+    lastTap = currentTime;
+});
+
+function updatePaddlePosition() {
+    let targetCenter = mouseX;
+    if(activeDisaster === "EM_STORM") { targetCenter = getGameWidth() - mouseX; }
+    paddleX = targetCenter - paddleWidth / 2;
+    const maxW = getGameWidth();
+    if(paddleX < 0) paddleX = 0; if(paddleX > maxW - paddleWidth) paddleX = maxW - paddleWidth;
+}
+
+function damageBoss(amt) {
+    if(!boss || boss.isDead) return; boss.hp -= amt; statTotalDmg += amt;
+    addComboAndEnergy(0.4, true);
+    if(Math.random() < 0.25) spawnDamageNumber(boss.x + Math.random()*boss.width, boss.y + boss.height/2, "-"+amt, "#ffea00");
+    if(boss.hp <= 0) {
+        boss.isDead = true; bossActive = false; score += 10000; gainExp(500);
+        let finalEarn = 100 + Math.floor(100 * (metaUpgrades.credits.lv * metaUpgrades.credits.valAdd));
+        cyberCredits += finalEarn; statSessionCredits += finalEarn; saveMeta();
+        createExplosion(boss.x + boss.width/2, boss.y + boss.height/2, "#ff0055", 60);
+        boss = null; triggerShake(6); playSound('explode'); waveCount++; pushTimer = 0;
+        balls.forEach(b => b.attachedTarget = null);
+    }
+}
+
+function damageBrick(b, c, idx, customDmg = 1) {
+    if(!b || b.status !== 1) return;
+    if(b.shieldActive && !talents.megaBall.evolved) { b.shieldActive = false; return; }
+    b.hp -= customDmg; statTotalDmg += customDmg; addComboAndEnergy(1, false);
+    score += (10 + Math.floor(comboCount / 5)); gainExp(4);
+    if(Math.random() < 0.15) spawnDamageNumber(b.x + getBrickWidth()/2, b.y, "-"+customDmg, getHpColor(b.maxHp, b.type)[0]);
+    if(b.hp <= 0) {
+        b.status = 0; createExplosion(b.x + getBrickWidth()/2, b.y + brickHeight/2, getHpColor(b.maxHp, b.type)[0], 5);
+        cyberCredits += (1 + metaUpgrades.credits.lv); statSessionCredits += (1 + metaUpgrades.credits.lv); saveMeta();
+        if(b.type === "bomb") triggerPlasmaBomb(b.x + getBrickWidth()/2, b.y + brickHeight/2);
+        bricks[c].splice(idx, 1);
+        balls.forEach(ball => { if(ball.attachedTarget && ball.attachedTarget.type === 'brick' && ball.attachedTarget.ref === b) ball.attachedTarget = null; });
+    }
+}
+
+function triggerPlasmaBomb(sx, sy) {
+    playSound('explode'); triggerShake(3);
+    const bw = getBrickWidth();
+    for(let c = 0; c < brickColumnCount; c++) {
+        for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+            let br = bricks[c][idx];
+            if(br && br.status === 1) {
+                if(Math.hypot(br.x + bw/2 - sx, br.y + brickHeight/2 - sy) < 110) {
+                    br.shieldActive = false; damageBrick(br, c, idx, Math.floor(waveCount * 1.8) + 8);
+                }
+            }
+        }
+    }
+}
+
+function triggerLightningChain(sx, sy, isEvolved = false) {
+    let maxTargets = isEvolved ? 15 : (talents.lightning.level * 2);
+    let currentTargets = 0; let hitList = [];
+    const bw = getBrickWidth();
+    for(let c = 0; c < brickColumnCount; c++) {
+        bricks[c].forEach((br, idx) => {
+            if(br && br.status === 1 && currentTargets < maxTargets) {
+                if(Math.random() < 0.75) { hitList.push({ b: br, col: c, index: idx }); currentTargets++; }
+            }
+        });
+    }
+    hitList.forEach(item => {
+        let dmg = 2 + (talents.lightning.level * 2); if(isEvolved) dmg *= 2;
+        damageBrick(item.b, item.col, item.index, dmg);
+        gameLasers.push({ isLightning: true, sx: sx, sy: sy, tx: item.b.x + bw/2, ty: item.b.y + brickHeight/2, width: isEvolved?2.5:1.2, life: 10 });
+    });
+}
+
+function updateLogic() {
+    if(!isGameRunning) return;
+    if(shakeIntensity > 0) shakeIntensity *= 0.85;
+    if(disasterTimer > 0) { disasterTimer--; if(disasterTimer <= 0) activeDisaster = ""; }
+    bossAnimTimer++; updatePaddlePosition();
+    if(comboTimer > 0) { comboTimer--; if(comboTimer <= 0) comboCount = 0; }
+    
+    const gameW = getGameWidth();
+    const gameH = getGameHeight();
+    const padTop = getPaddleTop();
+    const bw = getBrickWidth();
+
+    if(isUltActive) {
+        let maxDuration = 260 + (talents.ultSkill.level * 50); if(talents.ultSkill.evolved) maxDuration *= 1.4;
+        ultActiveTimer--;
+        if(ultActiveTimer <= 0) {
+            isUltActive = false;
+            if(talents.ultSkill.evolved) {
+                for(let c = 0; c < brickColumnCount; c++) {
+                    for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+                        if(bricks[c][idx] && bricks[c][idx].status === 1) damageBrick(bricks[c][idx], c, idx, 60);
+                    }
+                }
+            }
+            balls.forEach(b => b.attachedTarget = null);
+        }
+    }
+    
+    if(bossActive && boss && !boss.isDead) {
+        boss.x += boss.dx; if(boss.x <= 10 || boss.x + boss.width >= gameW - 10) boss.dx = -boss.dx;
+    }
+    
+    if(talents.weaponLaser.level > 0) {
+        let rate = talents.weaponLaser.evolved ? 45 : Math.max(80, 240 - talents.weaponLaser.level * 32);
+        if(bossAnimTimer % rate === 0) {
+            playSound('laser'); let lx = paddleX + paddleWidth / 2;
+            let lWidth = (6 + talents.weaponLaser.level * 3) * (talents.weaponLaser.evolved ? 2.2 : 1);
+            gameLasers.push({ x: lx - lWidth/2, width: lWidth, life: 15, isLightning: false });
+            let laserDmg = talents.weaponLaser.level * 8; if(talents.weaponLaser.evolved) laserDmg *= 3;
+            
+            if(bossActive && boss && lx >= boss.x && lx <= boss.x + boss.width) damageBoss(laserDmg);
+            for(let c = 0; c < brickColumnCount; c++) {
+                for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+                    let br = bricks[c][idx];
+                    if(br && br.status === 1 && lx >= br.x && lx <= br.x + bw) {
+                        br.shieldActive = false; damageBrick(br, c, idx, laserDmg);
+                    }
+                }
+            }
+        }
+    }
+    for(let i = gameLasers.length - 1; i >= 0; i--) { gameLasers[i].life--; if(gameLasers[i].life <= 0) gameLasers.splice(i, 1); }
+    
+    if(!bossActive) { pushTimer++; if(pushTimer >= Math.max(150, 450 - waveCount * 5)) spawnNewRow(); }
+    if(balls.length === 0) createBall(paddleX + paddleWidth / 2, padTop - 20, true);
+    
+    for(let i = balls.length - 1; i >= 0; i--) {
+        let ball = balls[i];
+        ball.trail.push({ x: ball.x, y: ball.y }); if(ball.trail.length > 5) ball.trail.shift();
+        
+        if(isUltActive && ball.attachedTarget) {
+            let tgt = ball.attachedTarget; let isAlive = (tgt.type === 'boss' && boss && !boss.isDead) || (tgt.type === 'brick' && tgt.ref.status === 1);
+            if(isAlive) {
+                let tx = (tgt.type === 'boss') ? boss.x + boss.width/2 : tgt.ref.x + bw/2;
+                let ty = (tgt.type === 'boss') ? boss.y + boss.height/2 : tgt.ref.y + brickHeight/2;
+                ball.orbitAngle += 0.25; let orbitRadius = (tgt.type === 'boss') ? 60 : 20;
+                ball.x = tx + Math.cos(ball.orbitAngle) * orbitRadius; ball.y = ty + Math.sin(ball.orbitAngle) * orbitRadius;
+                
+                if(fusionTalents.supernova.activated && Math.random() < 0.25) {
+                    if(bossActive && boss) damageBoss(8);
+                    let rc = Math.floor(Math.random() * brickColumnCount);
+                    if(bricks[rc] && bricks[rc].length > 0) {
+                        let ri = Math.floor(Math.random() * bricks[rc].length);
+                        if(bricks[rc][ri] && bricks[rc][ri].status === 1) damageBrick(bricks[rc][ri], rc, ri, 6);
+                    }
+                }
+                if(Math.random() < 0.35) {
+                    let bleed = 2 + Math.floor(talents.ultSkill.level * 1.5); if(talents.ultSkill.evolved) bleed *= 2;
+                    if(tgt.type === 'boss') damageBoss(bleed); else {
+                        let idx = bricks[tgt.col].indexOf(tgt.ref); if(idx !== -1) damageBrick(tgt.ref, tgt.col, idx, bleed);
+                    }
+                }
+            } else { ball.attachedTarget = null; ball.dy = -6; ball.dx = (Math.random() * 4) - 2; }
+        } else {
+            let speedM = activeDisaster === "GRAVITY_AMP" ? 1.35 : 1.0;
+            ball.x += ball.dx * speedM; ball.y += ball.dy * speedM;
+            
+            if(ball.x - ball.radius <= 0) { ball.x = ball.radius; ball.dx = -ball.dx; }
+            if(ball.x + ball.radius >= gameW) { ball.x = gameW - ball.radius; ball.dx = -ball.dx; }
+            if(ball.y - ball.radius <= 95) { ball.y = 95 + ball.radius; ball.dy = -ball.dy; }
+            
+            if(ball.y + ball.radius >= gameH) {
+                balls.splice(i, 1);
+                if(balls.length === 0) {
+                    paddleWidth -= 20; triggerShake(4);
+                    if(paddleWidth < 35) { gameOver(); return; }
+                    createBall(paddleX + paddleWidth/2, padTop - 20, true);
+                }
+                continue;
+            }
+            
+            if(ball.y >= padTop && ball.y <= padTop + paddleHeight) {
+                if(ball.x >= paddleX && ball.x <= paddleX + paddleWidth) {
+                    playSound('hit');
+                    let relativeIntersectX = (paddleX + (paddleWidth / 2)) - ball.x;
+                    let normalizedIntersectX = (relativeIntersectX / (paddleWidth / 2));
+                    let bounceAngle = normalizedIntersectX * (Math.PI / 3.2);
+                    ball.dx = -8 * Math.sin(bounceAngle); ball.dy = -8 * Math.cos(bounceAngle);
+                    ball.y = padTop - ball.radius;
+                    
+                    if(talents.splitBall.level > 0 && Math.random() < (talents.splitBall.evolved ? 1.0 : talents.splitBall.level * 0.08)) {
+                        createBall(ball.x, ball.y - 8, true);
+                    }
+                }
+            }
+            
+            if(bossActive && boss && !boss.isDead) {
+                if(ball.x + ball.radius >= boss.x && ball.x - ball.radius <= boss.x + boss.width) {
+                    if(ball.y + ball.radius >= boss.y && ball.y - ball.radius <= boss.y + boss.height) {
+                        let dBoss = 1 + talents.megaBall.level * 1.2; if(talents.megaBall.evolved) dBoss *= 2;
+                        damageBoss(dBoss); ball.dy = -ball.dy; ball.y = boss.y + boss.height + ball.radius;
+                        triggerPhysicsTalents(ball);
+                    }
+                }
+            }
+            
+            let ballHit = false;
+            for(let c = 0; c < brickColumnCount; c++) {
+                if(ballHit) break;
+                for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+                    let b = bricks[c][idx];
+                    if(b && b.status === 1) {
+                        if(ball.x + ball.radius >= b.x && ball.x - ball.radius <= b.x + bw) {
+                            if(ball.y + ball.radius >= b.y && ball.y - ball.radius <= b.y + brickHeight) {
+                                let dmg = 1 + talents.megaBall.level; if(talents.megaBall.evolved) dmg *= 2;
+                                damageBrick(b, c, idx, dmg); ball.dy = -ball.dy; ballHit = true;
+                                triggerPhysicsTalents(ball); break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    for(let i = particles.length - 1; i >= 0; i--) { particles[i].x += particles[i].dx; particles[i].y += particles[i].dy; particles[i].alpha -= particles[i].decay; if(particles[i].alpha <= 0) particles.splice(i, 1); }
+    for(let i = dmgNumbers.length - 1; i >= 0; i--) { dmgNumbers[i].y += dmgNumbers[i].vy; dmgNumbers[i].life--; dmgNumbers[i].alpha = dmgNumbers[i].life / 40; if(dmgNumbers[i].life <= 0) dmgNumbers.splice(i, 1); }
+}
+
+function triggerPhysicsTalents(ball) {
+    const bw = getBrickWidth();
+    if(talents.lightning.level > 0 && (talents.lightning.evolved || Math.random() < 0.45)) triggerLightningChain(ball.x, ball.y, talents.lightning.evolved);
+    if(talents.meteor.level > 0) {
+        let rad = (50 + talents.meteor.level * 12) * (talents.meteor.evolved ? 1.8 : 1);
+        let expDmg = 2 + talents.meteor.level * 2; if(talents.meteor.evolved) expDmg *= 2;
+        createExplosion(ball.x, ball.y, "#ff4400", talents.meteor.evolved?14:6);
+        
+        if(bossActive && boss && Math.hypot(boss.x + boss.width/2 - ball.x, boss.y + boss.height/2 - ball.y) < rad) damageBoss(expDmg);
+        for(let c = 0; c < brickColumnCount; c++) {
+            for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+                let br = bricks[c][idx];
+                if(br && br.status === 1 && Math.hypot(br.x + bw/2 - ball.x, br.y + brickHeight/2 - ball.y) < rad) {
+                    br.shieldActive = false; damageBrick(br, c, idx, expDmg);
+                }
+            }
+        }
+    }
+}
+
+function draw() {
+    const gameW = getGameWidth();
+    const gameH = getGameHeight();
+    const padTop = getPaddleTop();
+    const bw = getBrickWidth();
+
+    ctx.fillStyle = "#020208"; ctx.fillRect(0, 0, gameW, gameH);
+    ctx.save();
+    if(shakeIntensity > 0.2) ctx.translate((Math.random()-0.5)*shakeIntensity, (Math.random()-0.5)*shakeIntensity);
+    
+    bgParticles.forEach(p => {
+        p.y += p.speed; if(p.y > gameH) { p.y = 95; p.x = Math.random()*gameW; }
+        ctx.fillStyle = `rgba(0, 242, 254, ${p.alpha})`; ctx.fillRect(p.x, p.y, p.size, p.size);
+    });
+    
+    // 頂部看板融合
+    ctx.fillStyle = "rgba(7, 8, 25, 0.85)"; ctx.fillRect(0, 0, gameW, 95);
+    ctx.strokeStyle = "rgba(0, 242, 254, 0.25)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 95); ctx.lineTo(gameW, 95); ctx.stroke();
+    
+    ctx.fillStyle = "#ffffff"; ctx.font = "900 13px sans-serif"; ctx.fillText("SCORE", 16, 28);
+    ctx.fillStyle = "#00f2fe"; ctx.font = "900 22px monospace"; ctx.fillText(score.toString().padStart(6, '0'), 16, 52);
+    
+    ctx.fillStyle = "#ffffff"; ctx.font = "900 13px sans-serif"; ctx.fillText("WAVE", 115, 28);
+    ctx.fillStyle = "#ffea00"; ctx.font = "900 22px monospace"; ctx.fillText(waveCount.toString(), 115, 52);
+    
+    ctx.fillStyle = "#a5a5cc"; ctx.font = "bold 11px sans-serif"; ctx.fillText(`LV ${currentLevel}`, 180, 26);
+    ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(180, 36, 80, 6);
+    ctx.fillStyle = "#00ff88"; ctx.fillRect(180, 36, (currentExp / targetExp)*80, 6);
+    
+    if(comboCount > 1) {
+        ctx.fillStyle = "#ff0055"; ctx.font = "italic 900 16px sans-serif"; ctx.fillText(`${comboCount} HITS`, 180, 68);
+    }
+    
+    ctx.fillStyle = isUltActive ? "#ff0055" : "#00f2fe"; ctx.font = "bold 11px sans-serif"; ctx.fillText(isUltActive?"ACTIVE":"ULTIMATE", gameW - 105, 26);
+    ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(gameW - 105, 36, 90, 16);
+    if(isUltActive) {
+        let maxD = 260 + (talents.ultSkill.level * 50); if(talents.ultSkill.evolved) maxD *= 1.4;
+        ctx.fillStyle = "#ff0055"; ctx.fillRect(gameW - 105, 36, (ultActiveTimer/maxD)*90, 16);
+    } else {
+        ctx.fillStyle = ultEnergy >= ultMaxEnergy ? "#ffea00" : "#0078ff"; ctx.fillRect(gameW - 105, 36, (ultEnergy/ultMaxEnergy)*90, 16);
+    }
+    
+    if(activeDisaster !== "") {
+        ctx.fillStyle = "#ff0055"; ctx.font = "900 13px sans-serif"; ctx.fillText(`⚠️ 異常 (${Math.ceil(disasterTimer/60)}s)`, gameW/2 - 40, 115);
+    }
+    
+    // 16欄滿版方塊渲染
+    for(let c = 0; c < brickColumnCount; c++) {
+        bricks[c].forEach(b => {
+            if(b && b.status === 1) {
+                let colors = getHpColor(b.maxHp, b.type);
+                ctx.fillStyle = colors[1]; ctx.fillRect(b.x, b.y, bw, brickHeight);
+                ctx.strokeStyle = colors[0]; ctx.lineWidth = b.type==='shield'?2:1; ctx.strokeRect(b.x, b.y, bw, brickHeight);
+                
+                // 16欄位時縮小字體以求精美裝飾
+                ctx.fillStyle = "#ffffff"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+                ctx.fillText(b.type==='bomb'?'💥':b.hp.toString(), b.x + bw/2, b.y + 13); ctx.textAlign = "left";
+            }
+        });
+    }
+    
+    gameLasers.forEach(l => {
+        if(l.isLightning) {
+            ctx.strokeStyle = talents.lightning.evolved ? "#ffea00" : "#00f2fe"; ctx.lineWidth = l.width;
+            ctx.beginPath(); ctx.moveTo(l.sx, l.sy); ctx.lineTo((l.sx+l.tx)/2 + (Math.random()*16-8), (l.sy+l.ty)/2 + (Math.random()*16-8)); ctx.lineTo(l.tx, l.ty); ctx.stroke();
+        } else {
+            let lGrad = ctx.createLinearGradient(l.x, 0, l.x + l.width, 0);
+            lGrad.addColorStop(0, "rgba(0,120,255,0)"); lGrad.addColorStop(0.5, "#ffffff"); lGrad.addColorStop(1, "rgba(0,120,255,0)");
+            ctx.fillStyle = lGrad; ctx.fillRect(l.x, 95, l.width, padTop - 95);
+        }
+    });
+    
+    if(bossActive && boss && !boss.isDead) {
+        ctx.fillStyle = "rgba(58,0,85,0.4)"; ctx.fillRect(boss.x, boss.y, boss.width, boss.height);
+        ctx.strokeStyle = "#ff0055"; ctx.lineWidth = 2.5; ctx.strokeRect(boss.x, boss.y, boss.width, boss.height);
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 14px sans-serif"; ctx.fillText(boss.name, boss.x + 10, boss.y + 25);
+        ctx.fillStyle = "#ff0055"; ctx.fillRect(boss.x + 10, boss.y + 40, (boss.hp / boss.maxHp) * (boss.width - 20), 10);
+    }
+    
+    // 戰機外觀
+    let padGrad = ctx.createLinearGradient(paddleX, padTop, paddleX + paddleWidth, padTop);
+    padGrad.addColorStop(0, "#ff0055"); padGrad.addColorStop(0.5, "#00f2fe"); padGrad.addColorStop(1, "#ff0055");
+    ctx.fillStyle = padGrad; ctx.fillRect(paddleX, padTop, paddleWidth, paddleHeight);
+    ctx.fillStyle = "#020208"; ctx.fillRect(paddleX + 6, padTop + 3, paddleWidth - 12, paddleHeight - 6);
+    
+    // 核心球
+    balls.forEach(ball => {
+        ball.trail.forEach((t, index) => {
+            ctx.fillStyle = isUltActive ? `rgba(255, 0, 85, ${index * 0.06})` : `rgba(0, 242, 254, ${index * 0.05})`;
+            ctx.beginPath(); ctx.arc(t.x, t.y, ball.radius * (0.5 + index*0.08), 0, Math.PI*2); ctx.fill();
+        });
+        let bColor = isUltActive ? "#ff0055" : fusionTalents.supernova.activated ? "#ff4400" : "#ffffff";
+        ctx.fillStyle = bColor; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2); ctx.fill();
+        
+        if(talents.sickle.level > 0) {
+            ball.sickleAngle += 0.08; ctx.strokeStyle = "#00ff88"; ctx.lineWidth = 1.2;
+            ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.sickleAngle);
+            ctx.strokeRect(-ball.radius-5, -ball.radius-5, (ball.radius+5)*2, (ball.radius+5)*2); ctx.restore();
+            
+            let auraDmg = talents.sickle.level * 1; if(talents.sickle.evolved) auraDmg *= 3;
+            if(bossActive && boss && Math.hypot(ball.x - (boss.x + boss.width/2), ball.y - (boss.y + boss.height/2)) < ball.radius + 15 + boss.width/4) damageBoss(auraDmg);
+            for(let c = 0; c < brickColumnCount; c++) {
+                for(let idx = bricks[c].length - 1; idx >= 0; idx--) {
+                    let br = bricks[c][idx];
+                    if(br && br.status === 1 && Math.hypot(ball.x - (br.x + bw/2), ball.y - (br.y + brickHeight/2)) < ball.radius + 18) damageBrick(br, c, idx, auraDmg);
+                }
+            }
+        }
+    });
+    
+    particles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.alpha; ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2); ctx.fill(); }); ctx.globalAlpha = 1.0;
+    dmgNumbers.forEach(d => { ctx.fillStyle = d.color; ctx.globalAlpha = d.alpha; ctx.font = "900 13px sans-serif"; ctx.fillText(d.txt, d.x, d.y); }); ctx.globalAlpha = 1.0;
+    
+    ctx.restore();
+}
+
+function gameOver() {
+    isGameRunning = false; playSound('explode');
+    statsGrid.innerHTML = `
+        <div class='stats-item'>最終核心得分 <span class='stats-val'>${score}</span></div>
+        <div class='stats-item'>核心代幣回收 <span class='stats-val'>+${statSessionCredits}</span></div>
+        <div class='stats-item'>最高連擊紀錄 <span class='stats-val'>${statMaxCombo} Hits</span></div>
+        <div class='stats-item'>總清除波數 <span class='stats-val'>第 ${waveCount} 波</span></div>
+    `;
+    saveMeta(); gameOverlay.classList.add("show");
+}
+
+function resetGame() {
+    score = 0; comboCount = 0; waveCount = 1; pushTimer = 0; bossActive = false; boss = null;
+    currentExp = 0; targetExp = 100; currentLevel = 1; ultEnergy = 0; isUltActive = false; activeDisaster = ""; disasterTimer = 0;
+    statTotalDmg = 0; statMaxCombo = 0; statSessionCredits = 0;
+    paddleWidth = basePaddleWidth + (metaUpgrades.width.lv * metaUpgrades.width.valAdd);
+    paddleX = getGameWidth()/2 - paddleWidth/2; mouseX = getGameWidth()/2;
+    
+    Object.keys(talents).forEach(k => { talents[k].level = k === 'ultSkill' ? 1 : 0; talents[k].evolved = false; });
+    fusionTalents.supernova.activated = false;
+    bricks = []; for(let c = 0; c < brickColumnCount; c++) bricks[c] = [];
+    balls = []; particles = []; dmgNumbers = []; gameLasers = [];
+    
+    createBall(getGameWidth()/2, getPaddleTop() - 20, true); spawnNewRow();
+}
+
+function renderMetaMenu() {
+    menuCreditsText.innerText = cyberCredits;
+    const container = document.getElementById("metaContainer"); container.innerHTML = "";
+    Object.keys(metaUpgrades).forEach(k => {
+        let up = metaUpgrades[k]; let cost = up.lv >= up.max ? "MAX" : Math.floor(up.baseCost * Math.pow(1.6, up.lv));
+        let card = document.createElement("div"); card.className = "meta-card";
+        card.innerHTML = `<div class='meta-title'>${up.name}</div><div class='meta-val'>LV ${up.lv}</div><div class='meta-cost'>${cost!=='MAX'?'🪙 '+cost:'滿級'}</div>`;
+        card.addEventListener("click", () => {
+            if(cost !== 'MAX' && cyberCredits >= cost) { cyberCredits -= cost; up.lv++; saveMeta(); renderMetaMenu(); playSound('hit'); }
+        });
+        container.appendChild(card);
+    });
+}
+
+function gameLoop() { if(!isGameRunning) return; updateLogic(); draw(); requestAnimationFrame(gameLoop); }
+
+startBtn.addEventListener("click", () => { initAudio(); startOverlay.classList.remove("show"); isGameRunning = true; resizeCanvas(); resetGame(); initBgParticles(); gameLoop(); });
+restartBtn.addEventListener("click", () => { gameOverlay.classList.remove("show"); startOverlay.classList.add("show"); renderMetaMenu(); });
+
+renderMetaMenu();
+initBgParticles();
+setTimeout(draw, 200);
+</script>
+</body>
+</html>
